@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.3]
+
+- Verified compatibility with Pi 1.9.0 while retaining support for Pi 1.6.0.
+- Selecting Native footer now exits Minimal mode immediately. Leaving Minimal mode restores the previous editor if Path Bar still controls it.
+- Footer order now lists only active items you can reorder or hide.
+- Full, Auto, and Short path modes now behave consistently in narrow terminals, including on Windows.
+- Footer redraws reuse usage totals when the session has not changed, reducing work in long sessions.
+
 ## [0.5.2]
 
 - In Minimal mode, `billion-context` subagent token usage appears next to session usage on the top border. It no longer repeats below the editor and is hidden when space is tight.
