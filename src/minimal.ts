@@ -2,7 +2,7 @@ import { CustomEditor, type KeybindingsManager, type Theme } from "@earendil-wor
 import { sliceByColumn, truncateToWidth, visibleWidth, type EditorTheme, type TUI } from "@earendil-works/pi-tui";
 import type { Config } from "./config.ts";
 import { gitColor, type GitState } from "./git.ts";
-import { formatPath, type PathOptions } from "./path.ts";
+import { formatPath, pathLeaf, type PathOptions } from "./path.ts";
 import { CLOCK, resolveOrder, type SlotEntry } from "./segments.ts";
 
 export interface UsageTotals {
@@ -407,29 +407,33 @@ export function renderMinimalBottomBorder(input: MinimalBottomInput, width: numb
     return `${dim(nameWidth <= available ? tail : `…${tail}`)}${level}${dim(" ")}${ctx}`;
   };
 
-  const pathStyle: PathOptions["style"] = {
-    normal: (text) => theme.fg("dim", text),
-    alias: (text) => theme.fg("mdLink", text),
+  const pathOptions: PathOptions = {
+    mode: input.pathMode,
+    icon: input.showIcon,
+    aliasName: input.aliasName,
+    style: {
+      normal: (text) => theme.fg("dim", text),
+      alias: (text) => theme.fg("mdLink", text),
+    },
   };
 
-  const leafName = clean(input.displayPath).split("/").filter(Boolean).pop() ?? clean(input.displayPath);
+  const leafName = pathLeaf(input.displayPath, input.aliasName);
   const minPathWidth = Math.min(Math.max(4, visibleWidth(leafName)), 12);
   const minGap = 2;
   const maxRightContent = width - minGap - minPathWidth - 8; // four frame columns around each block
 
   const tiers: Array<{
-    pathMode: Exclude<Config["mode"], "native">;
     gitDetail: "full" | "symbols" | "branch" | "none";
     compactModel: boolean;
     includeThinking: boolean;
     includeWindow: boolean;
   }> = [
-    { pathMode: input.pathMode, gitDetail: "full", compactModel: false, includeThinking: true, includeWindow: true },
-    { pathMode: "short", gitDetail: "symbols", compactModel: false, includeThinking: true, includeWindow: true },
-    { pathMode: "short", gitDetail: "symbols", compactModel: true, includeThinking: true, includeWindow: false },
-    { pathMode: "short", gitDetail: "branch", compactModel: true, includeThinking: true, includeWindow: false },
-    { pathMode: "short", gitDetail: "branch", compactModel: true, includeThinking: false, includeWindow: false },
-    { pathMode: "short", gitDetail: "none", compactModel: true, includeThinking: false, includeWindow: false },
+    { gitDetail: "full", compactModel: false, includeThinking: true, includeWindow: true },
+    { gitDetail: "symbols", compactModel: false, includeThinking: true, includeWindow: true },
+    { gitDetail: "symbols", compactModel: true, includeThinking: true, includeWindow: false },
+    { gitDetail: "branch", compactModel: true, includeThinking: true, includeWindow: false },
+    { gitDetail: "branch", compactModel: true, includeThinking: false, includeWindow: false },
+    { gitDetail: "none", compactModel: true, includeThinking: false, includeWindow: false },
   ];
 
   let leftBlock = "";
@@ -453,12 +457,7 @@ export function renderMinimalBottomBorder(input: MinimalBottomInput, width: numb
 
     if (leftBudget >= minPathWidth + gitSpace) {
       const pathBudget = leftBudget - gitSpace;
-      const pathStyled = formatPath(input.displayPath, pathBudget, {
-        mode: tier.pathMode,
-        icon: input.showIcon,
-        aliasName: input.aliasName,
-        style: pathStyle,
-      });
+      const pathStyled = formatPath(input.displayPath, pathBudget, pathOptions);
       const leftContent = gitStyled
         ? (pathStyled ? `${pathStyled}${dim(" ")}${gitStyled}` : gitStyled)
         : pathStyled;
@@ -472,12 +471,7 @@ export function renderMinimalBottomBorder(input: MinimalBottomInput, width: numb
       const maxBranch = Math.min(gitW, Math.max(5, Math.floor((leftBudget - minPathWidth - 1))));
       const trimmedGit = theme.fg(gitColor(input.gitState), truncateToWidth(gitRaw, maxBranch, "…"));
       const pathBudget = leftBudget - visibleWidth(trimmedGit) - 1;
-      const pathStyled = formatPath(input.displayPath, pathBudget, {
-        mode: "short",
-        icon: input.showIcon,
-        aliasName: input.aliasName,
-        style: pathStyle,
-      });
+      const pathStyled = formatPath(input.displayPath, pathBudget, pathOptions);
       const leftContent = pathStyled ? `${pathStyled}${dim(" ")}${trimmedGit}` : trimmedGit;
       leftBlock = `${borderColor("── ")}${leftContent}${borderColor(" ")}`;
       rightBlock = rightCandidate;
@@ -485,7 +479,7 @@ export function renderMinimalBottomBorder(input: MinimalBottomInput, width: numb
     }
   }
 
-  // Ultra-narrow fallback: guarantee context% survives first, then model, then leaf directory.
+  // Ultra-narrow fallback: reserve space for context% and model before the path.
   if (!rightBlock) {
     const compactRight = makeRight(false, false, width - 6);
     const chosenRightContent = visibleWidth(compactRight) + 6 <= width
@@ -495,12 +489,7 @@ export function renderMinimalBottomBorder(input: MinimalBottomInput, width: numb
     const rightW = visibleWidth(rightBlock);
     const leftBudget = width - rightW - minGap - 4;
     if (leftBudget >= 2) {
-      const pathStyled = formatPath(input.displayPath, leftBudget, {
-        mode: "short",
-        icon: false,
-        aliasName: input.aliasName,
-        style: pathStyle,
-      });
+      const pathStyled = formatPath(input.displayPath, leftBudget, { ...pathOptions, icon: false });
       if (pathStyled) leftBlock = `${borderColor("── ")}${pathStyled}${borderColor(" ")}`;
     }
   }

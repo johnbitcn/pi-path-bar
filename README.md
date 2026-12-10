@@ -11,10 +11,10 @@ Built for small screens and narrow splits. **pi-path-bar** removes Pi's multi-li
 Enabled by default. On laptops and split panes, a stacked footer wastes vertical space and breaks awkwardly when the terminal gets narrow. Minimal mode fixes both:
 
 - **Zero footer rows:** Everything moves cleanly onto the editor's top and bottom borders, giving your conversation more vertical space.
-- **Smooth on narrow splits:** The bar shortens paths, Git counts, and context limits as space runs out. It truncates model names from the left to keep the model suffix visible. Extra right-side items fold into `+N`.
+- **Smooth on narrow splits:** Paths follow your selected display mode. The bar compacts Git counts and context limits as space runs out. It truncates model names from the left to keep the model suffix visible. Extra right-side items fold into `+N`.
 - **Calm, jitter-free status:** Text stays locked in place when Pi starts or finishes running. Rare notices like retries or compaction appear when needed and clear out right after.
 - **Clean with other extensions:** Popular usage and status extensions stay compact on the top border automatically. Any other extension status appears below only while active and hides when empty.
-- **Easy to switch back:** Turn **Minimal mode** off anytime in `/path-bar` to use the classic multi-line footer or Pi's native footer.
+- **Easy to switch back:** Turn **Minimal mode** off in `/path-bar` for the classic footer, or choose **Native footer** to restore Pi's footer immediately.
 
 ## Reading mode
 
@@ -57,12 +57,12 @@ Run `/path-bar`. Use the arrow keys to choose an item, Enter or Space to change 
 | Add folder alias | — | Name any folder for a shorter display |
 | Manage folder aliases | — | Edit or remove aliases |
 
-- **Short:** abbreviate parent folders and keep the current folder name full.
+- **Short:** abbreviate parent folders and keep the current folder name if it fits.
 - **Auto:** show the full path when there is room; otherwise abbreviate it.
 - **Full:** keep the full path and truncate only at the edge.
-- **Native footer:** restore Pi's built-in footer without losing your settings.
+- **Native footer:** turn off Minimal mode and restore Pi's built-in footer. Other settings stay saved.
 
-When **Minimal mode** is off, `pi-path-bar` renders a compact multi-line footer with local time on the right:
+With **Minimal mode** off and **Short**, **Auto**, or **Full** selected, `pi-path-bar` shows a compact multi-line footer:
 
 ![Path bar examples with compact paths, aliases and Git status](assets/footer-preview.svg)
 
@@ -70,7 +70,9 @@ When **Minimal mode** is off, `pi-path-bar` renders a compact multi-line footer 
 
 Open **Footer order** in `/path-bar` to control what appears on the right side of the bar (including the clock and other extensions). Use `up` / `down` to select, `<` / `>` (or `,` / `.`) to move, and `Space` to show or hide.
 
-Put what matters most on the left — narrow terminals keep leftmost items visible and fold the rest into `+N`.
+The menu lists the clock and active `path-bar:` segments. Minimal mode also lists active built-in adapters. Native footer mode does not show **Footer order**.
+
+Put what matters most on the left. Narrow terminals keep leftmost items visible. Minimal mode folds extras into `+N`.
 
 Extension authors: see [footer segments](https://github.com/johnbitcn/pi-path-bar/blob/main/docs/footer-segments.md).
 

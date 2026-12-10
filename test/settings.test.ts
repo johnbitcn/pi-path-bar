@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { initTheme } from "@earendil-works/pi-coding-agent";
+import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import { ConfigStore } from "../src/config.ts";
 import { openSettings } from "../src/settings.ts";
 initTheme("dark", false);
@@ -109,3 +110,58 @@ for (const saveFails of [false, true]) {
     assert.equal(saves, saveFails ? 1 : 2);
   });
 }
+
+test("Footer order shows controllable items and keeps its selection and values on failed saves", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-path-bar-order-menu-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const store = new ConfigStore(join(dir, "config.json"));
+  let config = store.update((next) => {
+    next.segments = ["offline", "net", "ssh", "clock"];
+    next.hiddenSegments = ["ssh", "offline"];
+  });
+  const statuses = new Map([["path-bar:net", "NET"], ["ssh", "SSH: prod:/app"]]);
+  let menu = 0;
+  let orderSaves = 0;
+  const ctx: any = { ui: {
+    custom: (build: any) => new Promise((done) => {
+      const component = build({ requestRender() {} }, { fg: (_: string, text: string) => text, bold: (text: string) => text }, {}, done);
+      const screen = () => stripTerminalSequences(component.render(100).join("\n"));
+      if (menu++ === 0) {
+        assert.match(screen(), /3 segments \(1 hidden\)/);
+        component.handleInput("\x1b[B");
+        component.handleInput("\r"); // Minimal mode Off.
+        assert.match(screen(), /Footer order +2 segments\s*\n/);
+        for (let i = 0; i < 5; i++) component.handleInput("\x1b[B");
+        component.handleInput("\r");
+      } else if (menu === 2) {
+        const before = screen();
+        assert.match(before, /NET/);
+        assert.match(before, /▸ ● clock/);
+        assert.doesNotMatch(before, /ssh|offline/);
+        component.handleInput("<");
+        assert.equal(screen(), before);
+        component.handleInput(" ");
+        assert.equal(screen(), before);
+        assert.deepEqual(store.load().segments, ["offline", "net", "ssh", "clock"]);
+        assert.deepEqual(store.load().hiddenSegments, ["ssh", "offline"]);
+        component.handleInput("<");
+        assert.match(screen(), /▸ ● clock[^\n]*\n[^\n]*NET/);
+        component.handleInput(" ");
+        assert.match(screen(), /▸ ○ clock[^\n]*\(hidden\)/);
+        component.handleInput("\x1b");
+      } else {
+        assert.match(screen(), /2 segments \(1 hidden\)/);
+        component.handleInput("\x1b");
+      }
+    }),
+  } };
+  await openSettings(ctx, () => config, (change, reinstall) => {
+    if (reinstall === false && ++orderSaves <= 2) return false;
+    config = store.update(change);
+    return true;
+  }, () => statuses);
+  assert.equal(orderSaves, 4);
+  assert.equal(menu, 3);
+  assert.deepEqual(store.load().segments, ["offline", "clock", "ssh", "net"]);
+  assert.deepEqual(store.load().hiddenSegments, ["ssh", "offline", "clock"]);
+});

@@ -536,6 +536,35 @@ test("bottom border shows context window by default, degrades gracefully on narr
   }
 });
 
+test("bottom border keeps the selected path mode through a 60-to-56-column resize", () => {
+  const base: MinimalBottomInput = {
+    displayPath: "/workspaces/organization/project/feature-subdir",
+    pathMode: "full",
+    showIcon: false,
+    showBranch: false,
+    gitState: { kind: "none" },
+    modelId: "some-very-long-model-astra",
+    reasoning: true,
+    thinkingLevel: "high",
+    contextPercent: 42,
+    contextWindow: 200_000,
+    theme: plainTheme,
+    borderColor: (text) => text,
+  };
+  const render = (width: number, pathMode = base.pathMode) => {
+    const line = renderMinimalBottomBorder({ ...base, pathMode }, width, 0);
+    assert.equal(visibleWidth(line), width);
+    return stripTerminalSequences(line);
+  };
+  for (const width of [60, 56, 60]) {
+    assert.match(render(width), /^── \/workspaces\/?… /);
+    assert.match(render(width, "auto"), /^── feature-sub[^ ]*… /);
+  }
+  assert.ok(render(120, "auto").startsWith(`── ${base.displayPath} `));
+  assert.match(render(120, "short"), /^── \/w\/o\/p\/feature-subdir /);
+  assert.match(render(14), /…ra ◐42%/);
+});
+
 test("Minimal mode is enabled by default, hides footer unless Type 3 statuses exist, and restores cleanly on Off", async (t) => {
   const dir = tempDir(t);
   const store = new ConfigStore(join(dir, "config.json"));
@@ -545,7 +574,8 @@ test("Minimal mode is enabled by default, hides footer unless Type 3 statuses ex
   const handlers: Record<string, any> = {};
   let command: any;
   let footerComponent: any;
-  let editorFactory: any;
+  const previousEditor = () => ({});
+  let editorFactory: any = previousEditor;
   let statuses = new Map<string, string>([
     ["path-bar:net", "⌁"],
     ["ssh", "SSH: prod:/app"], // Type 1 adapted AND hidden -> must NOT leak to Type 3 footer!
@@ -649,20 +679,20 @@ test("Minimal mode is enabled by default, hides footer unless Type 3 statuses ex
   statuses = new Map([["path-bar:net", "⌁"], ["ssh", "SSH: prod:/app"]]);
   assert.deepEqual(footerComponent.render(80), []);
 
-  // Toggling Minimal mode Off via /path-bar restores default editor and standard footer.
+  // Toggling Minimal mode Off via /path-bar restores the previous editor and standard footer.
   statuses.set("billion-context", delegateStatus);
   await command.handler("", ctx);
   assert.equal(store.load().minimal, false);
-  assert.equal(editorFactory, undefined);
+  assert.equal(editorFactory, previousEditor);
   const standard = footerComponent.render(80);
   assert.equal(standard.length, 3);
   assert.ok(standard[2].includes(delegateStatus));
 });
 
-test("Minimal mode overrides native mode while enabled and restores native mode when turned off", async (t) => {
+test("selecting Native footer immediately restores it and retains footer preferences", async (t) => {
   const dir = tempDir(t);
   const store = new ConfigStore(join(dir, "config.json"));
-  store.update((cfg) => { cfg.mode = "native"; cfg.minimal = true; cfg.branch = false; });
+  const before = store.update((cfg) => { cfg.branch = false; cfg.timeFormat = "12h"; cfg.hiddenSegments = ["clock"]; });
 
   const handlers: Record<string, any> = {};
   let command: any;
@@ -680,8 +710,19 @@ test("Minimal mode overrides native mode while enabled and restores native mode 
       notify(message: string) { assert.fail(message); },
       custom: (build: any) => new Promise((done) => {
         const component = build({ requestRender() {} }, { fg: (_: string, text: string) => text, bold: (text: string) => text }, {}, done);
-        component.handleInput("\x1b[B"); // Minimal mode
-        component.handleInput("\r"); // Off
+        const screen = () => stripTerminalSequences(component.render(100).join("\n"));
+        assert.match(screen(), /Minimal mode +On/);
+        for (let i = 0; i < 3; i++) component.handleInput("\r"); // Short → Auto → Full → Native footer
+        assert.equal(footerFactory, undefined);
+        assert.equal(editorFactory, undefined);
+        assert.match(screen(), /Minimal mode +Off/);
+        assert.doesNotMatch(screen(), /Footer order/);
+
+        component.handleInput("\x1b[B");
+        component.handleInput("\r"); // Explicitly turn Minimal mode on again.
+        assert.equal(typeof editorFactory, "function");
+        assert.match(component.render(100).join("\n"), /Footer order/);
+        component.handleInput("\r"); // Off returns to Native footer.
         component.handleInput("\x1b");
       }),
     },
@@ -699,19 +740,19 @@ test("Minimal mode overrides native mode while enabled and restores native mode 
   assert.equal(typeof editorFactory, "function");
 
   await command.handler("", ctx);
-  assert.equal(store.load().minimal, false);
-  assert.equal(store.load().mode, "native");
+  assert.deepEqual(store.load(), { ...before, mode: "native", minimal: false });
   assert.equal(footerFactory, undefined);
   assert.equal(editorFactory, undefined);
 });
 
-test("disabling Minimal mode does not clobber a third-party custom editor", async (t) => {
+test("settings and shutdown do not reclaim an editor installed after Minimal mode", async (t) => {
   const dir = tempDir(t);
   const store = new ConfigStore(join(dir, "config.json"));
   store.update((cfg) => { cfg.minimal = true; cfg.branch = false; });
 
   const handlers: Record<string, any> = {};
   let currentEditor: any;
+  let command: any;
   const thirdPartyEditor = () => ({});
 
   const ctx: any = {
@@ -724,15 +765,24 @@ test("disabling Minimal mode does not clobber a third-party custom editor", asyn
       setEditorComponent(factory: any) { currentEditor = factory; },
       getEditorComponent() { return currentEditor; },
       notify(message: string) { assert.fail(message); },
+      custom: (build: any) => new Promise((done) => {
+        assert.equal(currentEditor, thirdPartyEditor);
+        const component = build({ requestRender() {} }, { fg: (_: string, text: string) => text, bold: (text: string) => text }, {}, done);
+        component.handleInput("\x1b[B");
+        component.handleInput("\r"); // Disable Minimal mode.
+        assert.equal(currentEditor, thirdPartyEditor);
+        component.handleInput("\x1b");
+      }),
     },
   };
 
-  extension({ on: (name: string, handler: any) => { handlers[name] = handler; }, registerCommand() {}, getThinkingLevel: () => "off" } as any, store.file);
+  extension({ on: (name: string, handler: any) => { handlers[name] = handler; }, registerCommand: (_name: string, value: any) => { command = value; }, getThinkingLevel: () => "off" } as any, store.file);
   await handlers.session_start({}, ctx);
   assert.equal(typeof currentEditor, "function");
 
-  // Another extension replaces the editor after us.
   currentEditor = thirdPartyEditor;
+  await command.handler("", ctx);
+  assert.equal(store.load().minimal, false);
   handlers.session_shutdown();
   assert.equal(currentEditor, thirdPartyEditor);
 });

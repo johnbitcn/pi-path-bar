@@ -58,7 +58,7 @@ Minimal 模式**默认开启**，可在 `/path-bar` 设置页通过 `Minimal mod
 
 | 信息项 | 标准极简态 | 超窄降级态 | 规则与颜色 |
 | :--- | :--- | :--- | :--- |
-| 目录路径 | ` ~/P/pi-path-bar`（优先别名） | ` pi-path-bar` → `pi-path-bar` | 遵循 `config.mode` 与 `config.icon`；别名使用 `mdLink` 色 |
+| 目录路径 | ` ~/P/pi-path-bar`（优先别名） | `Short` 优先保留末级目录；`Full` 只按宽度截断 | 遵循 `config.mode` 与 `config.icon`；别名使用 `mdLink` 色 |
 | Git 分支 | `feat/minimal` | `feat/min…` → 隐藏 | 遵循 `config.branch`；沿用 `gitColor`（`mdLink` / `warning` / `error`） |
 | Git 进行中操作 | `R2/5` / `M` / `CP` / `RV` / `BS` / `AM` / `AR` | 同左（1~4 列） | 对应 rebase / merge / cherry-pick / revert / bisect / am |
 | Git 计数 | `⇣1⇡2*1~1+2!3?4`（去空格） | `⇣⇡*~+!?`（去数字）→ 仅靠分支颜色 | 按 `behind / ahead / stash / conflicted / staged / dirty / untracked` 顺序拼接 |
@@ -112,13 +112,13 @@ Pi 1.8 起，子代理扩展可用 `pi.appendUsage()` 将用量写入会话。�
 ## 4. 窄屏渐进降级优先级
 
 ### 下横线淘汰顺序（从最先舍弃到最后保留）
-1. 路径父级目录（`~/P/pi-path-bar` → `~/…/pi-path-bar` → `pi-path-bar`）
+1. 缩减路径列宽。`Short` 缩写或省略父目录；`Auto` 只在完整路径放不下时缩写；`Full` 不缩写目录，只在右侧截断。
 2. Git 计数数字（`+1!2` → `+!`）
 3. 隐藏上下文窗口上限（`◐42%/200k` → `◐42%`）；模型名仍放不下时从左侧截断（`gpt-6.2-astra` → `…2-astra`）
 4. Git 计数符号（仅留分支名与状态色；超长分支名截断）
 5. 思考等级字母（`·H` → 省略，由边框色兜底）
 6. Git 分支（整体隐藏）
-7. **极窄时**：优先保留 `◐42%`，其次保留模型名尾部和末级目录
+7. **极窄时**：优先保留 `◐42%`，然后保留模型名尾部。有剩余空间时，再按所选模式显示路径。
 
 ### 上横线淘汰顺序（从最先舍弃到最后保留）
 1. 会话名（`·refactor`）

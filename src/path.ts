@@ -1,4 +1,4 @@
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import nativePath, { isAbsolute, relative, resolve, sep } from "node:path";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import type { FolderAlias, PathMode } from "./config.ts";
 
@@ -34,12 +34,24 @@ export function displayPath(cwd: string, home: string, aliases: FolderAlias[]): 
   return resolveDisplayPath(cwd, home, aliases).path;
 }
 
+function splitDisplayPath(value: string, aliasName?: string, syntax = nativePath) {
+  const path = clean(value);
+  const aliased = aliasName && (path === aliasName || path.startsWith(aliasName + "/"));
+  const root = !aliased && syntax.isAbsolute(path) ? syntax.parse(path).root : "";
+  const parts = path.slice(root.length).split(syntax.sep === "\\" ? /[\\/]/ : "/").filter(Boolean);
+  return { path, root, parts };
+}
+
+export function pathLeaf(path: string, aliasName?: string): string {
+  const split = splitDisplayPath(path, aliasName);
+  return split.parts.at(-1) ?? split.path;
+}
+
 /** Relative and named roots (including ~) have an icon; absolute roots do not. */
-export function formatPath(path: string, width: number, options: PathOptions = {}): string {
+export function formatPath(value: string, width: number, options: PathOptions = {}, syntax = nativePath): string {
   if (width <= 0) return "";
-  path = clean(path);
-  const absolute = isAbsolute(path);
-  const icon = absolute || options.icon === false ? "" : "\uf07c ";
+  const { path, root, parts } = splitDisplayPath(value, options.aliasName, syntax);
+  const icon = root || options.icon === false ? "" : "\uf07c ";
   const paint = (text: string, hasRoot = true) => {
     if (!options.style) return text;
     const { normal, alias } = options.style;
@@ -51,13 +63,13 @@ export function formatPath(path: string, width: number, options: PathOptions = {
   const full = icon + path;
   if (options.mode === "full") return truncateToWidth(paint(full), width, "…");
   if (options.mode === "auto" && visibleWidth(full) <= width) return paint(full);
-  const parts = path.split("/").filter(Boolean);
-  if (parts.length < 2) return truncateToWidth(paint(full), width, "…");
-  const root = absolute ? "/" : parts.shift()! + "/";
+  if (!parts.length || (!root && parts.length === 1)) return truncateToWidth(paint(full), width, "…");
+  const prefix = root || parts.shift()! + "/";
+  const separator = root.endsWith("\\") ? "\\" : "/";
   const leaf = parts.pop()!;
-  const shortened = icon + root + [...parts.map(initial), leaf].join("/");
+  const shortened = icon + prefix + [...parts.map(initial), leaf].join(separator);
   if (visibleWidth(shortened) <= width) return paint(shortened);
-  const collapsed = icon + root + (parts.length ? "…/" : "") + leaf;
+  const collapsed = icon + prefix + (parts.length ? "…" + separator : "") + leaf;
   if (visibleWidth(collapsed) <= width) return paint(collapsed);
   // At very small widths preserve the directory name before the root or icon.
   if (visibleWidth(leaf) <= width) return paint(leaf, false);

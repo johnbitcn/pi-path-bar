@@ -74,15 +74,17 @@ export default function (pi: ExtensionAPI, configFile = join(getAgentDir(), "pi-
   let footerData: ReadonlyFooterDataProvider | undefined;
   let activeTheme: MinimalBorderTheme | undefined;
   let activeEditorFactory: EditorFactory | undefined;
+  let previousEditorFactory: EditorFactory | undefined;
   let activeCtx: ExtensionContext | undefined;
 
   const restoreEditor = (ctx?: ExtensionContext) => {
     if (!activeEditorFactory) return;
     const target = ctx ?? activeCtx;
     if (target && target.ui.getEditorComponent?.() === activeEditorFactory) {
-      target.ui.setEditorComponent?.(undefined);
+      target.ui.setEditorComponent?.(previousEditorFactory);
     }
     activeEditorFactory = undefined;
+    previousEditorFactory = undefined;
   };
 
   const install = (ctx: ExtensionContext) => {
@@ -177,10 +179,11 @@ export default function (pi: ExtensionAPI, configFile = join(getAgentDir(), "pi-
         },
       };
 
-      if (!activeEditorFactory || ctx.ui.getEditorComponent?.() !== activeEditorFactory) {
-        const factory: EditorFactory = (tui, editorTheme, keybindings) => new MinimalEditor(tui, editorTheme, keybindings, source);
-        activeEditorFactory = factory;
-        ctx.ui.setEditorComponent?.(factory);
+      // Reinstalling the footer must not reclaim the editor from another extension.
+      if (!activeEditorFactory) {
+        previousEditorFactory = ctx.ui.getEditorComponent?.();
+        activeEditorFactory = (tui, editorTheme, keybindings) => new MinimalEditor(tui, editorTheme, keybindings, source);
+        ctx.ui.setEditorComponent?.(activeEditorFactory);
       }
       return;
     }
