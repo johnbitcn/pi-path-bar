@@ -17,54 +17,51 @@ interface SessionStats {
   hitRate?: number;
 }
 
-interface StatsCache extends SessionStats {
-  sessionId?: string;
-  leafId?: string | null;
-  count: number;
-  last: unknown;
+type SessionManager = ExtensionContext["sessionManager"];
+
+interface StatsCache {
+  session: SessionManager;
+  sessionId: string;
+  leafId: string | null;
+  stats: SessionStats;
 }
 
-function createStatsReader() {
-  let cache: StatsCache | undefined;
-  return (ctx: ExtensionContext): SessionStats => {
-    const sm = ctx.sessionManager as ExtensionContext["sessionManager"] & {
-      getSessionId?: () => string;
-      getLeafId?: () => string | null;
-    };
-    const entries = sm.getEntries();
-    const sessionId = sm.getSessionId?.();
-    const leafId = sm.getLeafId?.();
-    const last = entries[entries.length - 1];
-    if (cache && cache.sessionId === sessionId && cache.leafId === leafId && cache.count === entries.length && cache.last === last) {
-      return cache;
+function sumSessionStats(session: SessionManager): SessionStats {
+  const totals: UsageTotals = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
+  let hitRate: number | undefined;
+  // Include usage before compaction and usage from tools and summaries.
+  for (const entry of session.getEntries()) {
+    const usage = entry.type === "message"
+      ? (entry.message.role === "assistant" || entry.message.role === "toolResult" ? entry.message.usage : undefined)
+      : (entry.type === "usage" || entry.type === "compaction" || entry.type === "branch_summary" ? entry.usage : undefined);
+    if (!usage) continue;
+    totals.input += usage.input ?? 0;
+    totals.output += usage.output ?? 0;
+    totals.cacheRead += usage.cacheRead ?? 0;
+    totals.cacheWrite += usage.cacheWrite ?? 0;
+    totals.cost += usage.cost?.total ?? 0;
+    if (entry.type === "message" && entry.message.role === "assistant") {
+      const prompt = usage.input + usage.cacheRead + usage.cacheWrite;
+      hitRate = prompt > 0 ? usage.cacheRead / prompt * 100 : undefined;
     }
-    const totals: UsageTotals = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
-    let hitRate: number | undefined;
-    // Include usage before compaction and usage from tools and summaries.
-    for (const entry of entries) {
-      const usage = entry.type === "message"
-        ? (entry.message.role === "assistant" || entry.message.role === "toolResult" ? entry.message.usage : undefined)
-        : (entry.type === "usage" || entry.type === "compaction" || entry.type === "branch_summary" ? entry.usage : undefined);
-      if (!usage) continue;
-      totals.input += usage.input ?? 0;
-      totals.output += usage.output ?? 0;
-      totals.cacheRead += usage.cacheRead ?? 0;
-      totals.cacheWrite += usage.cacheWrite ?? 0;
-      totals.cost += usage.cost?.total ?? 0;
-      if (entry.type === "message" && entry.message.role === "assistant") {
-        const prompt = usage.input + usage.cacheRead + usage.cacheWrite;
-        hitRate = prompt > 0 ? usage.cacheRead / prompt * 100 : undefined;
-      }
-    }
-    cache = { sessionId, leafId, count: entries.length, last, totals, hitRate };
-    return cache;
-  };
+  }
+  return { totals, hitRate };
 }
 
 export default function (pi: ExtensionAPI, configFile = join(getAgentDir(), "pi-path-bar.json")) {
   const store = new ConfigStore(configFile, configFile === join(getAgentDir(), "pi-path-bar.json") ? join(getAgentDir(), "pi-show-dir.json") : undefined);
   let config = defaults();
-  const readStats = createStatsReader();
+  let statsCache: StatsCache | undefined;
+  const readStats = ({ sessionManager: session }: ExtensionContext): SessionStats => {
+    const sessionId = session.getSessionId?.();
+    const leafId = session.getLeafId?.();
+    if (statsCache && statsCache.session === session && statsCache.sessionId === sessionId && statsCache.leafId === leafId) {
+      return statsCache.stats;
+    }
+    const stats = sumSessionStats(session);
+    statsCache = sessionId !== undefined && leafId !== undefined ? { session, sessionId, leafId, stats } : undefined;
+    return stats;
+  };
   const load = (ctx: ExtensionContext) => {
     try { config = store.load(); }
     catch (error) { ctx.ui.notify(`Cannot read ${store.file}: ${error instanceof Error ? error.message : String(error)}. The file will not be overwritten.`, "error"); }
@@ -282,10 +279,12 @@ export default function (pi: ExtensionAPI, configFile = join(getAgentDir(), "pi-
       };
     });
   };
-  pi.on("session_start", async (_event, ctx) => { load(ctx); install(ctx); });
+  pi.on("session_start", async (_event, ctx) => { statsCache = undefined; load(ctx); install(ctx); });
+  // Navigation can return to the cached leaf after entries were appended on another branch.
+  pi.on("session_tree", () => { statsCache = undefined; });
   pi.on("tool_result", () => { activeGit?.refresh(); });
   pi.on("agent_end", () => { activeGit?.refresh(); });
-  pi.on("session_shutdown", () => { disposeFooter?.(); disposeFooter = undefined; restoreEditor(); activeCtx = undefined; });
+  pi.on("session_shutdown", () => { statsCache = undefined; disposeFooter?.(); disposeFooter = undefined; restoreEditor(); activeCtx = undefined; });
   pi.registerCommand("path-bar", {
     description: "Configure the path bar and manage folder aliases",
     handler: async (_args, ctx) => {

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import extension from "../src/index.ts";
-import { initTheme } from "@earendil-works/pi-coding-agent";
+import { initTheme, SessionManager } from "@earendil-works/pi-coding-agent";
 import { ConfigStore } from "../src/config.ts";
 initTheme("dark", false);
 
@@ -73,6 +73,64 @@ test("footer preserves statuses, usage and supports restore", async (t) => {
   assert.ok(disposed);
   await command.handler("", ctx);
   assert.equal(factory, undefined);
+});
+
+test("footer reads history once per unchanged session and refreshes after usage, compaction, and tree navigation", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-path-bar-stats-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const store = new ConfigStore(join(dir, "config.json"));
+  store.update((config) => { config.minimal = false; config.branch = false; });
+  const session = SessionManager.inMemory(dir);
+  const read = t.mock.method(session, "getEntries");
+  const handlers: Record<string, any> = {};
+  let footer: any;
+  const ctx = {
+    mode: "tui",
+    sessionManager: session,
+    getContextUsage: () => undefined,
+    ui: {
+      setFooter(factory: any) {
+        footer = factory({ requestRender() {} }, { fg: (_: string, text: string) => text }, {
+          onBranchChange: () => () => {},
+          getExtensionStatuses: () => new Map(),
+        });
+      },
+    },
+  };
+  const usage = (input: number) => ({
+    input, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: input,
+    cost: { input: input / 1000, output: 0, cacheRead: 0, cacheWrite: 0, total: input / 1000 },
+  });
+  const appendUsage = (input: number) => session.appendUsage("subagent", "test", "test-model", usage(input)).id;
+  extension({ on: (name: string, handler: any) => { handlers[name] = handler; }, registerCommand() {} } as any, store.file);
+  t.after(() => handlers.session_shutdown());
+  appendUsage(100);
+  await handlers.session_start({}, ctx);
+
+  assert.match(footer.render(80)[1], /↑100 \$0\.100/);
+  for (let width = 60; width <= 100; width++) footer.render(width);
+  assert.equal(read.mock.callCount(), 1);
+
+  const cachedLeaf = appendUsage(50);
+  assert.match(footer.render(80)[1], /↑150 \$0\.150/);
+  assert.equal(read.mock.callCount(), 2);
+
+  const oldLeafId = appendUsage(25);
+  session.branch(cachedLeaf);
+  handlers.session_tree({ oldLeafId, newLeafId: cachedLeaf }, ctx);
+  assert.match(footer.render(80)[1], /↑175 \$0\.175/);
+  assert.equal(read.mock.callCount(), 3);
+
+  session.appendCompaction("summary", cachedLeaf, 175, undefined, false, usage(10));
+  read.mock.resetCalls(); // Exclude Pi's own reads during compaction.
+  assert.match(footer.render(80)[1], /↑185 \$0\.185/);
+  assert.equal(read.mock.callCount(), 1);
+
+  session.newSession();
+  await handlers.session_start({}, ctx);
+  read.mock.resetCalls();
+  assert.doesNotMatch(footer.render(80)[1], /↑|\$/);
+  assert.equal(read.mock.callCount(), 1);
 });
 
 for (const timeFormat of ["24h", "12h"] as const) {
