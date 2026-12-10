@@ -45,6 +45,12 @@ Stop if installation, type checking, tests, or package review fails. The package
 
 It must not contain dependencies, tests, workflows, Git metadata, personal configuration, tokens, or local session files. Host-provided peer packages must not be bundled. Keep all relevant license notices. Review packed sources and repository history for private data; editing the current README does not remove old commits.
 
+## Check a Pi upgrade
+
+After updating the two Pi development dependencies, run `npm ci`, `npm run check`, and `npm test`. In a temporary copy of the updated source, repeat the type check and unit tests with the previous supported Pi version.
+
+On macOS or Linux with Python 3.11 or later, run `python3 test/pty-smoke.py`. It launches the locked Pi CLI in an isolated fullscreen session with no model requests. It checks that `Alt+Esc` hides the editor and Path Bar, `Esc` restores the draft, and resizing from 96 to 24 columns and back redraws the editor. This check is separate from `npm test` and does not require a Python package.
+
 ## Commit, push, and stage
 
 Only after authorization to commit, push, and start the release. Confirmation of the version and changelog does not grant this authorization.

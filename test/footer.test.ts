@@ -21,6 +21,9 @@ test("footer preserves statuses, usage and supports restore", async (t) => {
     registerCommand: (name: string, value: any) => { assert.equal(name, "path-bar"); command = value; },
     getThinkingLevel: () => "medium",
   };
+  const entries: unknown[] = [{ type: "message", message: { role: "assistant", usage: {
+    input: 100, output: 200, cacheRead: 100, cacheWrite: 0, cost: { total: 0.01 },
+  } } }];
   const ctx: any = {
     mode: "tui",
     model: { id: "test-model", provider: "test", contextWindow: 200000, reasoning: true },
@@ -29,9 +32,7 @@ test("footer preserves statuses, usage and supports restore", async (t) => {
     sessionManager: {
       getCwd: () => "/tmp/a",
       getSessionName: () => "session",
-      getEntries: () => [{ type: "message", message: { role: "assistant", usage: {
-        input: 100, output: 200, cacheRead: 0, cacheWrite: 0, cost: { total: 0.01 },
-      } } }],
+      getEntries: () => entries,
     },
     ui: {
       setFooter: (value: any) => { factory = value; }, notify() {},
@@ -58,6 +59,13 @@ test("footer preserves statuses, usage and supports restore", async (t) => {
   assert.ok(lines[1].includes("$0.010 (sub)"));
   assert.ok(lines[1].includes("test-model • medium"));
   assert.equal(lines[2], "5h:100% left");
+
+  entries.push({ type: "usage", kind: "subagent", provider: "test", model: "test-model", usage: {
+    input: 300, output: 40, cacheRead: 0, cacheWrite: 0, cost: { total: 0.02 },
+  } });
+  const stats = component.render(100)[1];
+  assert.match(stats, /↑400 ↓240 R100 CH50\.0% \$0\.030 \(sub\)/);
+
   for (let width = 1; width <= 100; width++) {
     for (const line of component.render(width)) assert.ok(visibleWidth(line) <= width);
   }
