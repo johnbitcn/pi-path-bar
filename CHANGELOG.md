@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.5.4]
+
+- Verified compatibility with Pi 1.10.0. The minimum supported Pi version is unchanged.
+
 ## [0.5.3]
 
 - Verified compatibility with Pi 1.9.0 while retaining support for Pi 1.6.0.

@@ -1,6 +1,6 @@
 {
   "name": "pi-path-bar",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "A Pi extension for compact paths, folder aliases, and theme-aware Git status",
   "keywords": [
     "footer",
@@ -39,8 +39,8 @@
     "prepublishOnly": "npm run check && npm test"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "^1.9.0",
-    "@earendil-works/pi-tui": "^1.9.0",
+    "@earendil-works/pi-coding-agent": "^1.10.0",
+    "@earendil-works/pi-tui": "^1.10.0",
     "@types/node": "^26.6.6",
     "typescript": "^7.0.2"
   },
