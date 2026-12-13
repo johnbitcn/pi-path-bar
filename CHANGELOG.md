@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.0]
+
+- Minimal mode now shows compact LSP status from `pi-lens`, running and queued agent counts from `@tintinweb/pi-subagents`, and task counts from `pi-background-tasks`.
+- Background task failures, stops, and update notices stay on the original status line.
+
 ## [0.5.4]
 
 - Verified compatibility with Pi 1.10.0. The minimum supported Pi version is unchanged.

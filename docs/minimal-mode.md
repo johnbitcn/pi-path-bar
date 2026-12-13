@@ -45,7 +45,7 @@ Minimal 模式**默认开启**，可在 `/path-bar` 设置页通过 `Minimal mod
 | 区域 | 定位 | 放置内容 |
 | :--- | :--- | :--- |
 | **上横线 · 左（W + L）** | 瞬时运行态 + 非即时信息 | • W 槽（5 列）：运行 spinner `⠋`（空闲为 `──── `）<br>• L 槽（平时）：精简 Token 用量、缓存命中率、费用/订阅、会话名<br>• L 槽（异常态）：原生重试 / 压缩 / 分支摘要提示临时接管 |
-| **上横线 · 右** | 外围与扩展槽位 | • 类型 2 主动注册扩展（`path-bar:<id>`，优先级高于类型 1）<br>• 类型 1 内置适配扩展（`pi-usage`、`pi-usage-token-status`、`usage`、`pi-usage-bars`、`provider-usage`、`quota`、`ponytail`、`ssh`、`preset`、`debug-provider`）<br>• 本机时间 `clock`（与扩展槽位一样支持自由排序与隐藏）<br>• 宽度不足时按顺序从右侧折叠为 `+N` |
+| **上横线 · 右** | 外围与扩展槽位 | • 类型 2 主动注册扩展（`path-bar:<id>`，优先级高于类型 1）<br>• 类型 1 内置适配扩展（`pi-usage`、`pi-usage-token-status`、`usage`、`pi-usage-bars`、`provider-usage`、`quota`、`ponytail`、`ssh`、`preset`、`debug-provider`、`pi-lens-lsp`、`subagents`、`background-tasks`）<br>• 本机时间 `clock`（与扩展槽位一样支持自由排序与隐藏）<br>• 宽度不足时按顺序从右侧折叠为 `+N` |
 | **下横线 · 左** | 工作区安全锚点（即时关注） | • 文件夹图标 + 极简路径（含目录别名高亮）<br>• 紧凑 Git 状态（分支、操作态缩写、无空格计数，沿用主题状态色） |
 | **下横线 · 右** | 模型与上下文窗口（即时关注） | • 缩写模型名 + 单字母思考等级（`off` 省略）<br>• 上下文占比仪表符号 + 整数百分比 / 窗口上限（默认 `◐42%/200k`，窄屏降级为 `◐42%`，带 70%/90% 预警色） |
 | **下横线下方一行** | 类型 3 未知扩展（按需显隐） | • 未适配且未主动注册的普通 `setStatus(key, text)`<br>• 无内容时返回 `[]`（0 行，彻底隐藏） |
@@ -100,6 +100,9 @@ Pi 1.8 起，子代理扩展可用 `pi.appendUsage()` 将用量写入会话。�
 | 类型 1：`ssh` | `ssh:<host>`（≤14 列） | 提取远程主机名，保留原前缀色 |
 | 类型 1：`preset` | `P:<name>`（≤12 列） | 压缩预设名称，保留原前缀色 |
 | 类型 1：`debug-provider` | `dbg` | 兼容 `debug-provider` 与 `provider-debug` |
+| 类型 1：`pi-lens-lsp` | `LSP ✓` / `LSP ✗` / `LSP ✓ ✗` / `LSP –` | 区分活跃、失败和不活跃。保留原状态色，不改诊断状态 |
+| 类型 1：`subagents` | `AG 2+1q` | `@tintinweb/pi-subagents` 的运行数和排队数。不改任务面板 |
+| 类型 1：`background-tasks` | `BG 2▶ 1✓ /bg-clear` | 显示运行数和完成数。失败、停止、更新提示和未识别格式留在下方状态行。用 `/tasks` 查看详情 |
 | 类型 3：未知扩展 | 不占上横线，在下横线下方单独 1 行显示 | 无未知扩展时彻底隐藏（0 行） |
 
 > 注：`pi.dev/packages?name=pi-usage` 排名第 2 的 `@tmustier/pi-usage-extension` 仅注册 `/usage` 弹窗命令，不调用 `setStatus` / `setWidget` / `setFooter`，因此无需内置适配器。

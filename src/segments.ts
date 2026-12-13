@@ -591,6 +591,44 @@ export const ADAPTED_EXTENSIONS: readonly ExtensionAdapter[] = [
     id: "quota",
     format: formatQuotaStatus,
   },
+  // shortcut: match published status text; use explicit segments if upstream provides them.
+  {
+    key: "pi-lens-lsp",
+    id: "pi-lens-lsp",
+    format(text) {
+      const parts: string[] = [];
+      for (const part of text.split(" · ")) {
+        const state = /^LSP (?:(✓|✗|Inactive)|(Active|Failed): \S.*)$/.exec(stripTerminalSequences(part).trim());
+        if (!state) return undefined;
+        const mark = state[1] === "Inactive" ? "–" : state[1] ?? (state[2] === "Active" ? "✓" : "✗");
+        parts.push(preserveColor(part, parts.length ? mark : `LSP ${mark}`));
+      }
+      return parts.join(" ");
+    },
+  },
+  {
+    key: "subagents",
+    id: "subagents",
+    format(text) {
+      const match = /^(?:(\d+) running(?:, (\d+) queued)?|(\d+) queued) agents?$/.exec(stripTerminalSequences(text).trim());
+      if (!match) return undefined;
+      const [, running, queued, queuedOnly] = match;
+      if (queuedOnly) return preserveColor(text, `AG ${queuedOnly}q`);
+      return preserveColor(text, queued ? `AG ${running}+${queued}q` : `AG ${running}`);
+    },
+  },
+  {
+    key: "background-tasks",
+    id: "background-tasks",
+    format(text) {
+      // Leave failures, stops and update instructions in the original status line.
+      const match = /^bg (?:(\d+) running(?: · (\d+) done)?|(\d+) done) · (?:Shift↓|CtrlAltB|\/tasks|focused)(?: · (\/bg-clear))?$/.exec(stripTerminalSequences(text).trim());
+      if (!match) return undefined;
+      const [, running, runningDone, doneOnly, clear] = match;
+      const done = runningDone ?? doneOnly;
+      return preserveColor(text, ["BG", running && `${running}▶`, done && `${done}✓`, clear].filter(Boolean).join(" "));
+    },
+  },
   {
     key: "ssh",
     id: "ssh",

@@ -27,11 +27,19 @@ Configured ids that no extension registered are kept in the config, so uninstall
 
 When the row does not fit, the rightmost segment is dropped, then the row is measured again (in Minimal mode, dropped slots fold into a `+N` badge). Order decides priority: a segment moved to the left survives longer.
 
-In **Footer order**, press `Space` to hide an item or `<` / `>` (or `,` / `.`) to move it. The menu lists `clock` and active `path-bar:<id>` segments. Minimal mode also lists active built-in adapters (`pi-usage`, `pi-usage-token-status`, `usage`, `pi-usage-bars`, `provider-usage`, `quota`, `ponytail`, `ssh`, `preset`, `debug-provider`). The classic footer leaves their original statuses below the path. Pi's native footer does not offer this menu. Inactive items keep their saved order and visibility but do not appear in the menu.
+In **Footer order**, press `Space` to hide an item or `<` / `>` (or `,` / `.`) to move it. The menu lists `clock` and active `path-bar:<id>` segments. Minimal mode also lists active built-in adapters (`pi-usage`, `pi-usage-token-status`, `usage`, `pi-usage-bars`, `provider-usage`, `quota`, `ponytail`, `ssh`, `preset`, `debug-provider`, `pi-lens-lsp`, `subagents`, `background-tasks`). The classic footer leaves their original statuses below the path. Pi's native footer does not offer this menu. Inactive items keep their saved order and visibility but do not appear in the menu.
 
 In Minimal mode, explicit `path-bar:<id>` registrations take precedence over built-in adapters with the same id and suppress the legacy status (for example, `path-bar:quota` overrides `00-quota`). Hidden ids are saved in `hiddenSegments`. A hidden adapter does not fall back to the status line.
 
 Built-in usage adapters cover `@kaishin/pi-usage` (`pi-usage`, `pi-usage-token-status`), `@narumitw/pi-usage` (`usage`), `@hk_net/pi-usage-bars` (`pi-usage-bars`), `@sreetej510/pi-usage` / `@subaud-tools/pi-usage` (`provider-usage`), and `@cad0p/pi-usage` (`quota`). `@tmustier/pi-usage-extension` only opens a `/usage` dialog and does not call `setStatus`, so no adapter is needed.
+
+### Activity adapters
+
+| Extension | Slot | Example |
+| --- | --- | --- |
+| `pi-lens` | `pi-lens-lsp` | `LSP ✓ ✗` shows both active and failed servers without their names. `LSP –` means inactive. The separate issues status is unchanged. |
+| `@tintinweb/pi-subagents` | `subagents` | `AG 2+1q` means two running and one queued. The unscoped `pi-subagents` package is not adapted. |
+| `pi-background-tasks` | `background-tasks` | `BG 2▶ 1✓ /bg-clear` means two running and one done. Failures, stops, update notices, and unrecognized formats stay below the editor. Use `/tasks` for details. |
 
 ## Files
 

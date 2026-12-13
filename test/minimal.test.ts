@@ -149,6 +149,48 @@ test("classifyStatuses separates Type 2 segments, Type 1 adapted extensions, and
   assert.deepEqual(override.unknown, []);
 });
 
+test("pi-lens, Tintinweb subagents and background tasks have compact slots", () => {
+  const green = (text: string) => `\x1b[32m${text}\x1b[0m`;
+  const red = (text: string) => `\x1b[31m${text}\x1b[0m`;
+  for (const [key, raw, expected] of [
+    ["pi-lens-lsp", green("LSP Active: ts, pyright"), green("LSP ✓")],
+    ["pi-lens-lsp", `${green("LSP Active: ts")} · ${red("LSP Failed: pyright")}`, `${green("LSP ✓")} ${red("✗")}`],
+    ["pi-lens-lsp", "LSP Inactive", "LSP –"],
+    ["pi-lens-lsp", red("LSP ✗"), red("LSP ✗")],
+    ["subagents", "1 running agent", "AG 1"],
+    ["subagents", "1 queued agent", "AG 1q"],
+    ["subagents", "2 running, 1 queued agents", "AG 2+1q"],
+    ["background-tasks", " bg 2 running · Shift↓ ", "BG 2▶"],
+    ["background-tasks", "bg 2 running · 1 done · CtrlAltB · /bg-clear", "BG 2▶ 1✓ /bg-clear"],
+    ["background-tasks", "bg 1 done · /tasks · /bg-clear", "BG 1✓ /bg-clear"],
+    ["background-tasks", "bg 1 running · focused", "BG 1▶"],
+  ]) {
+    const { slots, unknown } = classifyStatuses(new Map([[key, raw]]));
+    assert.deepEqual(slots.get(key), { id: key, source: "adapted", text: expected });
+    assert.deepEqual(unknown, []);
+  }
+});
+
+test("new adapters leave unknown formats and background task alerts on the original status line", () => {
+  for (const [key, raw] of [
+    ["pi-lens-lsp", "LSP ✓ · reload required"],
+    ["pi-lens-issues", "1 error"],
+    ["subagents", "1 interrupted agent"],
+    ["subagent-slash", "running..."],
+    ["background-tasks", "bg 2 running · 1 failed · Shift↓ · /bg-clear"],
+    ["background-tasks", "bg 1 stopped · /tasks · /bg-clear"],
+    ["background-tasks", "bg 2 running · Shift↓ · ⬆ v2.7.0 /bg-update"],
+    ["background-tasks", "bg 2 running · new hint"],
+  ]) {
+    const { slots, unknown } = classifyStatuses(new Map([[key, raw]]));
+    assert.equal(slots.size, 0);
+    assert.deepEqual(unknown, [[key, raw]]);
+  }
+  const explicit = classifyStatuses(new Map([["subagents", "1 running agent"], ["path-bar:subagents", "AG custom"]]));
+  assert.equal(explicit.slots.get("subagents")?.text, "AG custom");
+  assert.deepEqual(explicit.unknown, []);
+});
+
 test("built-in @kaishin/pi-usage adapters apply Strategy A and Scheme T2 with per-window colors", () => {
   // Strategy A: dual window drops reset countdown when not limited and keeps per-window ANSI colors (including \x1b[22;39m).
   const normal = "\x1b[2m5h:\x1b[22;39m\x1b[32m82% left\x1b[39m \x1b[2m(↺in 2h 15m)\x1b[22;39m \x1b[33m7d:\x1b[39m\x1b[33m65% left\x1b[39m \x1b[2m(↺in 4d 3h 12m)\x1b[22;39m";
@@ -794,10 +836,11 @@ test("Footer order screen toggles visibility for clock, Type 1 adapted, and Type
   const statuses = new Map([
     ["path-bar:net", "⌁"],
     ["ssh", "SSH: prod:/app"],
+    ["background-tasks", "bg 1 running · /tasks"],
     ["unknown-ext", "Do not list"],
   ]);
 
-  // Order starts as: ["net", "ssh", "clock"], cursor starts on "clock" (index 2).
+  // Order starts as: ["background-tasks", "net", "ssh", "clock"], cursor starts on "clock".
   // Press space (hide clock), up (ssh), space (hide ssh), up (net), space (hide net), space (show net), Esc, Esc.
   const sequence = [
     ["\x1b[B", "\x1b[B", "\x1b[B", "\x1b[B", "\x1b[B", "\x1b[B", "\r"], // open Footer order
@@ -826,6 +869,7 @@ test("Footer order screen toggles visibility for clock, Type 1 adapted, and Type
   assert.equal(sequence.length, 0);
   assert.ok(screens.length > 0);
   assert.ok(screens[0].includes("ssh"));
+  assert.ok(screens[0].includes("background-tasks"));
   assert.ok(screens[0].includes("(adapted)"));
   assert.ok(!screens[0].includes("unknown-ext"));
   assert.deepEqual(store.load().hiddenSegments.sort(), ["clock", "ssh"]);
